@@ -14,7 +14,7 @@ A management dashboard for PG and hostel owners — tenants, rooms and beds, ren
 - **Expenses** — owner expense tracking by category (food, staff, bills, maintenance)
 - **Reports** — income, expenses, net profit, occupancy and collection summary
 - **PG settings** — edit PG name, area and owner QR code
-- Data persists in the browser (localStorage) in the demo
+- **Database connected** — Spring Boot + JPA backend (H2 locally, MySQL in production); frontend syncs tenants, rooms, expenses, payments and settings with the API, with localStorage fallback in demo mode
 
 ## Tech Stack
 - **Frontend:** React 19, Vite, Lucide icons
@@ -29,10 +29,20 @@ npm run dev
 ## Run the backend API
 ```bash
 cd backend
-# set DB_USER and DB_PASSWORD for your MySQL
 mvn spring-boot:run
 ```
-API: `GET /api/tenants`, `POST /api/tenants`, `GET /api/tenants/dues`, `PUT /api/tenants/{id}/pay`
+Runs on http://localhost:8080 with an embedded H2 file database by default (no setup needed).
+For MySQL, set `DB_URL=jdbc:mysql://host:3306/pg_hostel_crm`, `DB_USER` and `DB_PASSWORD`.
+API: `GET/POST /api/tenants`, `PUT /api/tenants/bulk`, `GET /api/tenants/dues`, `PUT /api/tenants/{id}/pay`, `GET/PUT /api/rooms/bulk`, `/api/expenses/bulk`, `/api/payments/bulk`, `GET/PUT /api/settings`, `GET /api/health`.
+Sample tenants/rooms are seeded automatically on first run.
+
+## Connect frontend to backend
+Build the frontend with the API URL:
+```bash
+VITE_API_URL=https://your-api-host npm run build
+```
+When the API is reachable the app loads and syncs all data with the database; otherwise it falls back to browser localStorage demo mode.
+A `render.yaml` + `backend/Dockerfile` are included for deploying the API on Render.
 
 ## Note
 Demo project with sample tenant data; phone numbers are masked.

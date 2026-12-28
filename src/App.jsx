@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { BedDouble, Bell, Building2, CalendarClock, Check, FileUp, IndianRupee, LayoutDashboard, LogOut, MessageCircle, Pencil, Plus, QrCode, Search, Settings, ShieldCheck, Trash2, Users, Wallet, ReceiptText, ChartColumn, X } from 'lucide-react'
 import { seedRooms, seedTenants } from './data'
+import { apiEnabled, fetchAll, syncTenants, syncRooms, syncExpenses, syncPayments, syncSettings } from './api.js'
 import './App.css'
 
 function load(k,f){ try{return JSON.parse(localStorage.getItem(k))??f}catch{return f} }
@@ -46,6 +47,7 @@ function ModalSkeleton(){
 export default function App(){
   const [view,setView]=useState('dashboard')
   const [loading,setLoading]=useState(true)
+  const [apiReady,setApiReady]=useState(false)
   useEffect(()=>{const t=setTimeout(()=>setLoading(false),650);return ()=>clearTimeout(t)},[view])
   const changeView=id=>{if(id!==view){setLoading(true);setView(id)}}
   const [tenants,setTenants]=useState(()=>load('crm2-tenants',seedTenants).map(t=>({...t,deposit:t.deposit??t.rent})))
@@ -88,6 +90,20 @@ export default function App(){
   const [expenseForm,setExpenseForm]=useState({title:'',category:'Food',amount:'',date:new Date().toISOString().slice(0,10)})
 
   useEffect(()=>localStorage.setItem('crm2-tenants',JSON.stringify(tenants)),[tenants])
+  useEffect(()=>{ if(!apiEnabled) return
+    fetchAll().then(d=>{ if(d.tenants?.length) setTenants(d.tenants.map(t=>({...t,deposit:t.deposit??t.rent})))
+      if(d.rooms?.length) setRooms(d.rooms)
+      if(d.expenses?.length) setExpenses(d.expenses)
+      if(d.payments?.length) setPayments(d.payments)
+      if(d.settings?.pgName) setSettings(prev=>({...prev,...d.settings}))
+      setApiReady(true)
+    }).catch(()=>setApiReady(false))
+  },[])
+  useEffect(()=>{ if(apiReady) syncTenants(tenants) },[tenants,apiReady])
+  useEffect(()=>{ if(apiReady) syncRooms(rooms) },[rooms,apiReady])
+  useEffect(()=>{ if(apiReady) syncExpenses(expenses) },[expenses,apiReady])
+  useEffect(()=>{ if(apiReady) syncPayments(payments) },[payments,apiReady])
+  useEffect(()=>{ if(apiReady) syncSettings(settings) },[settings,apiReady])
   useEffect(()=>localStorage.setItem('crm2-rooms',JSON.stringify(rooms)),[rooms])
   useEffect(()=>localStorage.setItem('crm2-settings',JSON.stringify(settings)),[settings])
   useEffect(()=>localStorage.setItem('crm2-expenses',JSON.stringify(expenses)),[expenses])
@@ -342,7 +358,7 @@ export default function App(){
 
 
       </>}
-      <footer>{settings.pgName} · PG Hostel CRM demo with sample data. Aadhar files and changes stay in your browser in this demo.</footer>
+      <footer>{settings.pgName} · {apiReady?'Connected to Spring Boot + database API.':'Demo mode with sample data — changes stay in your browser until the backend API is connected.'}</footer>
     </main>
 
     {!modalLoading&&modal==='addTenant'&&<div className="overlay" onClick={()=>setModal(null)}><form className="modal form" onClick={e=>e.stopPropagation()} onSubmit={addTenant}>
